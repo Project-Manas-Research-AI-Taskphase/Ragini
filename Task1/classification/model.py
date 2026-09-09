@@ -1,10 +1,7 @@
-from pathlib import Path
-
 import numpy as np
 
 
-data_path = Path(__file__).with_name("candy-data.csv")
-data = np.genfromtxt(data_path, delimiter=",", skip_header=1)
+data = np.genfromtxt("candy-data.csv", delimiter=",", skip_header=1)
 
 rng = np.random.default_rng()
 rng.shuffle(data)
