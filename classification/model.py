@@ -1,103 +1,93 @@
 import numpy as np
 
-data = np.genfromtxt("candy-data.csv", delimiter=",", skip_header=1)
-
+data=np.genfromtxt(fname="candy-data.csv",delimiter=",",skip_header=1)
 rng = np.random.default_rng()
+
+#shuffling the data and using characteristics to predict win/loss
 rng.shuffle(data)
+Y=(data[:, -1]>50).astype(float)
+X=data[:, 1:10]
 
-y = (data[:, -1] > 50).astype(float)
-x = data[:, 1:10]
+#using k-fold cross validation due to small dataset size and dividing into 5 folds
+fold_size=X.shape[0]//5
+X_fold,Y_fold=[],[]
+for i in range(5):
+  X_fold.append(X[i*fold_size:(i+1)*fold_size,:])
+  Y_fold.append(Y[i*fold_size:(i+1)*fold_size])
 
-x_folds = np.array_split(x, 5)
-y_folds = np.array_split(y, 5)
+def train_test(i,X_fold,Y_fold):
+  X_test=X_fold[i]
+  Y_test=Y_fold[i]
+  X_train,Y_train=[],[]
+  for j in range(5):
+    if i!=j:
+      X_train.append(X_fold[j])
+      Y_train.append(Y_fold[j])
+  X_train=np.concatenate(X_train,axis=0)
+  Y_train=np.concatenate(Y_train,axis=0)
+  return X_train,X_test,Y_train,Y_test
 
+#assigning random values to weights
+def initialize(dim):
+  w1 = np.random.rand(dim)
+  w0 = np.random.rand()
+  return w1, w0
 
-def train_test(fold_index, x_folds, y_folds):
-    x_test = x_folds[fold_index]
-    y_test = y_folds[fold_index]
-    x_train = np.concatenate(
-        [fold for index, fold in enumerate(x_folds) if index != fold_index]
-    )
-    y_train = np.concatenate(
-        [fold for index, fold in enumerate(y_folds) if index != fold_index]
-    )
-    return x_train, x_test, y_train, y_test
+def sigmoid(z):
+    return 1/(1+np.exp(-z))
 
+def predict_y(X,w1,w0):
+  if len(w1)==1:
+    w1=w1[0]
+    return sigmoid(X*w1+w0)
+  return sigmoid(np.dot(X,w1)+w0)
 
-def initialize(feature_count):
-    weights = rng.random(feature_count)
-    bias = rng.random()
-    return weights, bias
-
-
-def sigmoid(values):
-    return 1 / (1 + np.exp(-values))
-
-
-def predict(x, weights, bias):
-    return sigmoid(np.dot(x, weights) + bias)
-
-
-def compute_cost(y, predictions):
+def compute_cost(Y, y_hat):
+    m = len(Y)
     epsilon = 1e-15
-    predictions = np.clip(predictions, epsilon, 1 - epsilon)
-    return -np.mean(
-        y * np.log(predictions) + (1 - y) * np.log(1 - predictions)
-    )
+    y_hat = np.clip(y_hat, epsilon, 1 - epsilon)
+    return -(1/m)*np.sum(Y*np.log(y_hat)+(1-Y)*np.log(1-y_hat))
+
+def update_parameters(X,Y,y_hat,w0,w1,learning_rate):
+  m = len(Y)
+  db=(np.sum(y_hat-Y))/m
+  dw=np.dot(y_hat-Y,X)/m
+  w0_new=w0-learning_rate*db
+  w1_new=w1-learning_rate*dw
+  return w0_new,w1_new
+
+def run_gradient_descent(X,Y,alpha,max_iterations,stopping_threshold = 1e-6):
+  dims = 1
+  if len(X.shape)>1:
+    dims = X.shape[1]
+  w1,w0=initialize(dims)
+  previous_cost = None
+  cost_history = np.zeros(max_iterations)
+  for itr in range(max_iterations):
+    y_hat=predict_y(X,w1,w0)
+    cost=compute_cost(Y,y_hat)
+    if previous_cost and abs(previous_cost-cost)<=stopping_threshold:
+      break
+    cost_history[itr]=cost
+    previous_cost = cost
+    old_w1=w1
+    old_w0=w0
+    w0,w1=update_parameters(X,Y,y_hat,old_w0,old_w1,alpha)
+  return w0,w1,cost_history
 
 
-def update_parameters(x, y, predictions, bias, weights, learning_rate):
-    error = predictions - y
-    bias_gradient = np.mean(error)
-    weight_gradient = np.dot(error, x) / len(y)
-    return (
-        bias - learning_rate * bias_gradient,
-        weights - learning_rate * weight_gradient,
-    )
+def cross_validation(X_fold,Y_fold):
+  learning_rate=0.001
+  iterations=5000
+  acc_train_l,acc_test_l=[],[]
+  for i in range(5):
+    X_train,X_test,Y_train,Y_test=train_test(i,X_fold,Y_fold)
+    w0, w1, cost_history = run_gradient_descent(X_train, Y_train, learning_rate, iterations)
+    acc_train=np.mean((predict_y(X_train, w1, w0) > 0.5).astype(float)==Y_train)
+    acc_test=np.mean((predict_y(X_test,w1,w0)>0.5).astype(float)==Y_test)
+    acc_train_l.append(acc_train)
+    acc_test_l.append(acc_test)
+  print("Training accuracy: ",np.mean(acc_train_l),"\nTesting accuracy: ",np.mean(acc_test_l))
 
+cross_validation(X_fold,Y_fold)
 
-def run_gradient_descent(
-    x, y, learning_rate, max_iterations, stopping_threshold=1e-6
-):
-    weights, bias = initialize(x.shape[1])
-    previous_cost = None
-    cost_history = []
-
-    for _ in range(max_iterations):
-        predictions = predict(x, weights, bias)
-        cost = compute_cost(y, predictions)
-        cost_history.append(cost)
-
-        if previous_cost is not None and abs(previous_cost - cost) <= stopping_threshold:
-            break
-
-        bias, weights = update_parameters(
-            x, y, predictions, bias, weights, learning_rate
-        )
-        previous_cost = cost
-
-    return bias, weights, np.array(cost_history)
-
-
-def cross_validation(x_folds, y_folds):
-    train_accuracies = []
-    test_accuracies = []
-
-    for fold_index in range(len(x_folds)):
-        x_train, x_test, y_train, y_test = train_test(
-            fold_index, x_folds, y_folds
-        )
-        bias, weights, _ = run_gradient_descent(
-            x_train, y_train, learning_rate=0.001, max_iterations=5000
-        )
-
-        train_predictions = (predict(x_train, weights, bias) > 0.5).astype(float)
-        test_predictions = (predict(x_test, weights, bias) > 0.5).astype(float)
-        train_accuracies.append(np.mean(train_predictions == y_train))
-        test_accuracies.append(np.mean(test_predictions == y_test))
-
-    print("Average training accuracy:", np.mean(train_accuracies))
-    print("Average test accuracy:", np.mean(test_accuracies))
-
-
-cross_validation(x_folds, y_folds)
