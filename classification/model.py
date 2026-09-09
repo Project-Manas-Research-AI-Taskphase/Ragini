@@ -1,6 +1,5 @@
 import numpy as np
 
-
 data = np.genfromtxt("candy-data.csv", delimiter=",", skip_header=1)
 
 rng = np.random.default_rng()
