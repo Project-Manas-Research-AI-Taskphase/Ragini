@@ -1,0 +1,34 @@
+Setup
+Dataset: CIFAR-10
+Split: 45000 training, 5000 validation (90:10)
+Model: MLP 3072→256→128→10, ReLU, cross-entropy loss
+Epochs: 10
+Batch Size: 128
+Seed: split 42, run 0
+Baseline for Regularisation: Adam
+Learning rates: SGD and Momentum 0.01, Adam 0.001. L2 weight decay: 5e-4. Dropout: 0.3.
+
+SGD vs Momentum vs Adam
+Final val accuracies: SGD 0.506, Momentum 0.538, Adam 0.524.
+SGD was the slowest between the 3.
+Momentum uses velocity to improve training speed compared to SGD.
+Adam started overfitting after epoch 6.
+
+L2
+L2 reduced overfitting but did not clearly improve the best result.
+
+Dropout
+Val loss was lower than the baseline (1.371 vs 1.466) but val accuracy was not (0.519 vs 0.524 within noise).
+Train loss stays above val loss because dropout is only active during training. 
+The model was still improving at epoch 10 so it might do better with more epochs.
+
+BatchNorm
+Best val loss (1.339) and +0.030 val accuracy (0.554 vs 0.524), with similar train loss so generalisation improved. 
+
+Cosine annealing
+Best val accuracy (0.557, +0.033) with a steadier val curve than constant lr Adam, but the lowest train loss (0.733), so the gap widened.
+
+
+
+
+
